@@ -5,8 +5,11 @@ from langchain_chroma import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-# Load environment variables
-load_dotenv()
+# Load environment variables from the main .env file
+current_file = os.path.abspath(__file__)
+project_root = os.path.dirname(os.path.dirname(current_file))
+env_path = os.path.join(project_root, ".env")
+load_dotenv(env_path)
 
 # Set up the embedding model
 embeddings = GoogleGenerativeAIEmbeddings(model="models/embedding-001")

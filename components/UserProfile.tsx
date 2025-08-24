@@ -77,10 +77,11 @@ const UserProfile: React.FC<UserProfileProps> = ({ onNavigateToHome }) => {
 
   return (
     <SafeAreaView className="flex-1 bg-[#F9F8F2]">
-      <StatusBar barStyle="dark-content" backgroundColor="#EB9DED" />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
       <Navbar
         title="Profile"
+        showLogo={true}
         onBack={onNavigateToHome}
         rightAction={{
           label: 'Logout',
@@ -89,7 +90,11 @@ const UserProfile: React.FC<UserProfileProps> = ({ onNavigateToHome }) => {
         }}
       />
 
-      <ScrollView className="flex-1 px-6 py-4" showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        className="flex-1 px-6 py-4" 
+        showsVerticalScrollIndicator={false}
+        style={{ marginTop: 80 }} // Add margin for absolutely positioned header
+      >
         {loading ? (
           <View className="flex-1 items-center justify-center py-8">
             <ActivityIndicator size="large" color="#EB9DED" />

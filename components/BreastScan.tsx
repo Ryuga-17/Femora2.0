@@ -7,6 +7,7 @@ import {
   StatusBar,
   Animated,
   Alert,
+  Platform,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
@@ -20,6 +21,36 @@ import AnimatedGridOverlay from './AnimatedGridOverlay';
 interface BreastScanProps {
   onNavigateToHome: () => void;
   onNavigateToReport: (scanId: string) => void;
+}
+
+// Update ScanSession interface to extend the imported one
+interface ExtendedScanSession {
+  id: string;
+  userId: string;
+  scanType: 'breast-scan' | 'mammogram' | 'ultrasound';
+  scanTime: Date;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  
+  // ✅ UNIQUE IDENTIFIERS
+  scanId?: string;
+  
+  // ✅ CLOUD STORAGE PATHS (not base64!)
+  cloudImagePaths?: string[];
+  imageCount?: number;
+  
+  // ✅ ANALYSIS RESULTS
+  analysisResults?: ScanAnalysis;
+  
+  // ✅ BASIC METADATA ONLY
+  metadata?: Record<string, any>;
+  
+  // ✅ TIMESTAMPS
+  createdAt?: Date;
+  lastUpdatedAt?: Date;
+  
+  // ❌ REMOVED LEGACY FIELDS:
+  // images?: string[]; // Remove base64 images
+  // gcsUrls?: string[]; // Remove legacy GCS URLs
 }
 
 const BreastScan: React.FC<BreastScanProps> = ({ onNavigateToHome, onNavigateToReport }) => {
@@ -231,10 +262,23 @@ const BreastScan: React.FC<BreastScanProps> = ({ onNavigateToHome, onNavigateToR
         status: 'completed',
         progress: 100,
         result: {
-          findings: 'Local analysis completed - consult healthcare provider for detailed results',
-          confidence: 75,
-          riskLevel: 'Medium',
-          recommendation: 'Schedule consultation with healthcare provider for comprehensive analysis',
+          scan_id: `local_scan_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          analysis: {
+            analysis_id: `local_analysis_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            findings: 'Local analysis completed - consult healthcare provider for detailed results',
+            confidence: 75,
+            riskLevel: 'Medium',
+            recommendation: 'Schedule consultation with healthcare provider for comprehensive analysis',
+            timestamp: new Date().toISOString(),
+          },
+          storage_info: {
+            scan_id: `local_scan_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            image_id: `local_image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            local_filename: `local_image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`,
+            cloud_path: null,
+            encrypted_size: 1024,
+            timestamp: new Date().toISOString(),
+          },
         },
       };
 
@@ -268,39 +312,69 @@ const BreastScan: React.FC<BreastScanProps> = ({ onNavigateToHome, onNavigateToR
       // Wait a moment for UI to update
       await new Promise(resolve => setTimeout(resolve, 1000));
 
-      // Use Python backend results if available, otherwise use local results
-      const baseResult = processingStatus?.result || {
-        findings: 'Analysis completed - comprehensive breast scan performed successfully',
-        confidence: 85,
-        riskLevel: 'Low',
-        recommendation: 'Continue regular screening schedule. Consult healthcare provider if you have concerns.',
-      };
+      // Get scan ID and storage info from Python backend results
+      let scanId: string | null = null;
+      let cloudImagePaths: string[] = [];
+      let analysisResults: ScanAnalysis | null = null;
       
-      const analysisResults: ScanAnalysis = {
-        ...baseResult,
-        analysisId: baseResult.analysisId || `analysis_${Date.now()}`,
-        timestamp: baseResult.timestamp || new Date(),
-        riskLevel: baseResult.riskLevel as 'Low' | 'Low-Medium' | 'Medium' | 'Medium-High' | 'High',
-      };
+      if (processingStatus?.result) {
+        // Use Python backend results
+        scanId = processingStatus.result.scan_id;
+        cloudImagePaths = processingStatus.result.storage_info?.cloud_path ? 
+          [processingStatus.result.storage_info.cloud_path] : [];
+        
+        // Convert backend response to match ScanAnalysis interface
+        const backendAnalysis = processingStatus.result.analysis;
+        analysisResults = {
+          analysisId: backendAnalysis.analysis_id,  // Convert analysis_id to analysisId
+          findings: backendAnalysis.findings,
+          confidence: backendAnalysis.confidence,
+          riskLevel: backendAnalysis.riskLevel as 'Low' | 'Low-Medium' | 'Medium' | 'Medium-High' | 'High',
+          recommendation: backendAnalysis.recommendation,
+          timestamp: new Date(backendAnalysis.timestamp),  // Convert string to Date
+        };
+      } else {
+        // Fallback to local results with generated ID
+        scanId = `scan_${user.uid}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        analysisResults = {
+          analysisId: `${scanId}_analysis`,  // Use analysisId instead of analysis_id
+          findings: 'Analysis completed - comprehensive breast scan performed successfully',
+          confidence: 85,
+          riskLevel: 'Low',
+          recommendation: 'Continue regular screening schedule. Consult healthcare provider if you have concerns.',
+          timestamp: new Date(),  // Use Date instead of string
+        };
+      }
 
-      // Create scan session data
-      const scanData: Partial<ScanSession> = {
+      // Create simplified scan session data (NO base64 images!)
+      const scanData: Partial<ExtendedScanSession> = {
         scanType: 'breast-scan',
-        images: capturedImages,
-        analysisResults,
-        backendUsed: processingStatus ? 'python' : 'local',
-        gcsUrls: [], // In production, store actual GCS URLs from Python backend
+        scanTime: new Date(),
+        status: 'completed',
+        
+        // ✅ UNIQUE IDENTIFIERS
+        scanId: scanId,
+        
+        // ✅ CLOUD STORAGE PATHS (not base64!)
+        cloudImagePaths: cloudImagePaths,
+        imageCount: capturedImages.length,
+        
+        // ✅ ANALYSIS RESULTS
+        analysisResults: analysisResults || undefined,
+        
+        // ✅ BASIC METADATA ONLY
         metadata: {
           captureCount: capturedImages.length,
-          processingTime: Date.now(),
+          backendUsed: processingStatus ? 'python' : 'local',
+          timestamp: new Date().toISOString(),
         },
       };
 
       // Save scan session using UserService
-      const scanId = await UserService.createScanSession(user.uid, scanData);
+      const savedScanId = await UserService.createScanSession(user.uid, scanData);
       
       // Update scan session status to completed
-      await UserService.updateScanSession(user.uid, scanId, {
+      await UserService.updateScanSession(user.uid, savedScanId, {
         status: 'completed',
         scanTime: new Date(),
       });
@@ -315,7 +389,7 @@ const BreastScan: React.FC<BreastScanProps> = ({ onNavigateToHome, onNavigateToR
       
       // Navigate to report after a brief delay
       setTimeout(() => {
-        onNavigateToReport(scanId);
+        onNavigateToReport(savedScanId);
       }, 500);
       
     } catch (error) {
@@ -439,7 +513,9 @@ const BreastScan: React.FC<BreastScanProps> = ({ onNavigateToHome, onNavigateToR
           )}
 
           {/* Action Buttons - properly aligned */}
-          <View className="w-full max-w-xs gap-5 self-center">
+          <View className="w-full max-w-xs gap-5 self-center" style={{
+            marginBottom: Platform.OS === 'android' ? 20 : 16,
+          }}>
             {!isScanning && !scanCompleted ? (
               <TouchableOpacity
                 className="py-2 rounded-full border-2 border-black"

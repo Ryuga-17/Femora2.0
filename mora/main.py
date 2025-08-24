@@ -25,8 +25,11 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain.chains import create_history_aware_retriever, create_retrieval_chain
 from langchain.chains.combine_documents import create_stuff_documents_chain
 
-# Load environment variables
-load_dotenv()
+# Load environment variables from the main .env file
+current_file = os.path.abspath(__file__)
+project_root = os.path.dirname(os.path.dirname(current_file))
+env_path = os.path.join(project_root, ".env")
+load_dotenv(env_path)
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for all routes

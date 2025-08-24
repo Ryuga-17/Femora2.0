@@ -1,9 +1,7 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, setPersistence, inMemoryPersistence } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Firebase config
 const firebaseConfig = {
@@ -21,13 +19,6 @@ const app = initializeApp(firebaseConfig);
 
 // Auth setup
 let auth = getAuth(app);
-
-// Initialize Firebase Auth with React Native persistence
-// Temporarily disabled persistence to test logout
-// setPersistence(auth, getReactNativePersistence(AsyncStorage));
-
-// For now, use in-memory persistence to test logout
-setPersistence(auth, inMemoryPersistence);
 
 // Firestore + Storage
 export const db = getFirestore(app);

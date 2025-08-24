@@ -5,20 +5,13 @@ import {
   TextInput,
   TouchableOpacity,
   SafeAreaView,
-  StatusBar,
-  Alert,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
-import { db } from '../config/firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
-interface LoginProps {
-  onShowProfileForm: () => void;
-}
-
-const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
+const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -35,9 +28,7 @@ const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
     try {
       if (isSignUp) {
         await signUp(email, password);
-        Alert.alert('Success', 'Account created successfully! Please complete your profile.', [
-          { text: 'OK', onPress: onShowProfileForm },
-        ]);
+        Alert.alert('Success', 'Account created successfully!');
       } else {
         await signIn(email, password);
       }
@@ -48,30 +39,10 @@ const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
     }
   };
 
-  const ensureUserDoc = async (uid: string, email?: string | null) => {
-    const userRef = doc(db, 'users', uid);
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) {
-      await setDoc(userRef, {
-        uid,
-        email: email || null,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  };
-
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
       await signInWithGoogle();
-      // After Firebase sign-in, currentUser is available via auth
-      const { auth } = await import('../config/firebase');
-      const uid = auth.currentUser?.uid;
-      const email = auth.currentUser?.email;
-      if (uid) {
-        await ensureUserDoc(uid, email ?? undefined);
-      }
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Google sign-in failed');
     } finally {
@@ -80,19 +51,29 @@ const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F9F8F2]">
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1">
-        <View className="flex-1 justify-center px-6">
+        style={{ flex: 1 }}>
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}>
           {/* Header */}
-          <View className="mb-8 items-center">
-            <Text className="mb-2 text-3xl font-bold text-[#FFB0D9]">
+          <View style={{ marginBottom: 32, alignItems: 'center' }}>
+            <Text 
+              style={{ 
+                fontSize: 28, 
+                fontWeight: 'bold', 
+                color: '#f471b5', 
+                textAlign: 'center',
+                marginBottom: 8 
+              }}>
               {isSignUp ? 'Create Account' : 'Welcome Back'}
             </Text>
-            <Text className="text-center text-gray-600">
+            <Text 
+              style={{ 
+                fontSize: 16, 
+                color: '#6b7280', 
+                textAlign: 'center' 
+              }}>
               {isSignUp
                 ? 'Sign up to start your breast health journey'
                 : 'Sign in to continue your breast health journey'}
@@ -100,11 +81,19 @@ const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
           </View>
 
           {/* Form */}
-          <View className="space-y-4">
+          <View style={{ gap: 16 }}>
             <View>
-              <Text className="mb-2 font-medium text-gray-700">Email</Text>
+              <Text style={{ marginBottom: 8, fontWeight: '500', color: '#374151', fontSize: 16 }}>Email</Text>
               <TextInput
-                className="rounded-2xl border border-gray-300 bg-white px-4 py-3 text-base"
+                style={{
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: '#d1d5db',
+                  backgroundColor: '#fff',
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  fontSize: 16
+                }}
                 placeholder="Enter your email"
                 value={email}
                 onChangeText={setEmail}
@@ -115,9 +104,17 @@ const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
             </View>
 
             <View>
-              <Text className="mb-2 font-medium text-gray-700">Password</Text>
+              <Text style={{ marginBottom: 8, fontWeight: '500', color: '#374151', fontSize: 16 }}>Password</Text>
               <TextInput
-                className="rounded-2xl border border-gray-300 bg-white px-4 py-3 text-base"
+                style={{
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: '#d1d5db',
+                  backgroundColor: '#fff',
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  fontSize: 16
+                }}
                 placeholder="Enter your password"
                 value={password}
                 onChangeText={setPassword}
@@ -128,42 +125,53 @@ const Login: React.FC<LoginProps> = ({ onShowProfileForm }) => {
             </View>
 
             <TouchableOpacity
-              className={`mt-6 rounded-2xl py-4 ${loading ? 'opacity-50' : ''}`}
               style={{
+                marginTop: 24,
+                borderRadius: 16,
+                paddingVertical: 16,
                 backgroundColor: '#FFB0D9',
                 shadowColor: '#FFB0D9',
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.3,
                 shadowRadius: 8,
                 elevation: 8,
+                opacity: loading ? 0.5 : 1
               }}
               onPress={handleAuth}
               disabled={loading}>
-              <Text className="text-center text-lg font-semibold text-white">
+              <Text style={{ textAlign: 'center', fontSize: 18, fontWeight: '600', color: '#fff' }}>
                 {loading ? 'Loading...' : isSignUp ? 'Sign Up' : 'Sign In'}
               </Text>
             </TouchableOpacity>
 
             {/* Google Sign-In */}
             <TouchableOpacity
-              className={`mt-3 rounded-2xl py-4 border border-gray-300 bg-white ${loading ? 'opacity-50' : ''}`}
               style={{
+                marginTop: 12,
+                borderRadius: 16,
+                paddingVertical: 16,
+                borderWidth: 1,
+                borderColor: '#d1d5db',
+                backgroundColor: '#fff',
                 shadowColor: '#000',
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: 0.1,
                 shadowRadius: 4,
                 elevation: 4,
+                opacity: loading ? 0.5 : 1
               }}
               onPress={handleGoogleSignIn}
               disabled={loading}>
-              <Text className="text-center text-lg font-semibold text-black">Continue with Google</Text>
+              <Text style={{ textAlign: 'center', fontSize: 18, fontWeight: '600', color: '#000' }}>
+                Continue with Google
+              </Text>
             </TouchableOpacity>
           </View>
 
           {/* Toggle Sign In/Sign Up */}
-          <View className="mt-6 items-center">
+          <View style={{ marginTop: 24, alignItems: 'center' }}>
             <TouchableOpacity onPress={() => setIsSignUp(!isSignUp)}>
-              <Text className="font-medium text-[#f471b5]">
+              <Text style={{ fontWeight: '500', color: '#f471b5' }}>
                 {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
               </Text>
             </TouchableOpacity>

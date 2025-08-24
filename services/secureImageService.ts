@@ -25,12 +25,23 @@ export interface ProcessingStatus {
   status: 'pending' | 'processing' | 'completed' | 'failed';
   progress: number;
   result?: {
-    findings: string;
-    confidence: number;
-    riskLevel: string;
-    recommendation: string;
-    analysisId?: string;
-    timestamp?: Date;
+    scan_id: string;
+    analysis: {
+      analysis_id: string;
+      findings: string;
+      confidence: number;
+      riskLevel: string;
+      recommendation: string;
+      timestamp: string;
+    };
+    storage_info: {
+      scan_id: string;
+      image_id: string;
+      local_filename: string;
+      cloud_path: string | null;
+      encrypted_size: number;
+      timestamp: string;
+    };
   };
   error?: string;
 }

@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, SafeAreaView, StatusBar, StyleSheet, Image, Text } from 'react-native';
+import { View, SafeAreaView, StatusBar, StyleSheet, Image } from 'react-native';
+import { Colors } from '../config/colors';
+import { Text } from './ui';
 
 interface LoadingPageProps {
   message?: string;
@@ -7,8 +9,8 @@ interface LoadingPageProps {
 
 const LoadingPage: React.FC<LoadingPageProps> = ({ message = 'Loading...' }) => {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#e8d6f9' }}>
-      <StatusBar barStyle="dark-content" backgroundColor="#d6b8f2" />
+    <SafeAreaView style={{ flex: 1, backgroundColor: Colors.accent[100] }}>
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.accent[200]} />
 
       <View
         style={{
@@ -29,7 +31,9 @@ const LoadingPage: React.FC<LoadingPageProps> = ({ message = 'Loading...' }) => 
         </View>
 
         {/* Loading Text */}
-        <Text style={styles.loadingText}>{message}</Text>
+        <Text variant="h3" color="primary" weight="semibold" align="center">
+          {message}
+        </Text>
       </View>
     </SafeAreaView>
   );

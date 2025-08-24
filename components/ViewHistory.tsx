@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  ScrollView,
-  Image,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, Alert, Platform, StatusBar } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../config/firebase';
+import BottomBar from './BottomBar';
+import AndroidNavigationBar from './AndroidNavigationBar';
 import UserService, { ScanSession, OnboardingData } from '../services/userService';
+import Navbar from './Navbar';
 
 interface ViewHistoryProps {
   onNavigateToHome: () => void;
@@ -76,43 +73,33 @@ const ViewHistory: React.FC<ViewHistoryProps> = ({ onNavigateToHome, onNavigateT
 
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <StatusBar barStyle="dark-content" backgroundColor="#f471b5" />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
-      {/* Header */}
-      <View className="bg-[#f471b5]">
-        <View className="flex-row items-center justify-between px-5 py-4">
-          {/* Left: Logo */}
-          <View className="flex-row items-center space-x-3">
-            <Image
-              source={require('../assets/logo.png')}
-              style={{ width: 40, height: 40 }}
-              resizeMode="contain"
-            />
-            <Text className="text-xl font-bold text-white">Femora</Text>
-          </View>
+      <Navbar
+        title="History"
+        showLogo={true}
+        onBack={onNavigateToHome}
+        rightAction={{
+          label: 'Menu',
+          onPress: onNavigateToHome,
+          style: 'secondary',
+        }}
+      />
 
-          {/* Right: Hamburger Menu */}
-          <TouchableOpacity onPress={onNavigateToHome}>
-            <Text className="text-2xl text-black">☰</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* User Info Section */}
-        <View className="bg-white px-5 py-4">
-          <Text className="text-lg font-semibold text-[#EB9DED]">
-            {user?.email?.split('@')[0] || 'User'}
-          </Text>
-          <Text className="text-sm text-black">
-            Age - {onboardingData?.age || 'N/A'} yrs
-          </Text>
-        </View>
+      {/* User Info Section */}
+      <View className="bg-white px-5 py-4" style={{ marginTop: 80 }}>
+        <Text className="text-lg font-semibold text-[#EB9DED]">
+          {user?.email?.split('@')[0] || 'User'}
+        </Text>
+        <Text className="text-sm text-black">
+          Age - {onboardingData?.age || 'N/A'} yrs
+        </Text>
       </View>
 
       {/* Reports List */}
       <ScrollView className="flex-1 px-5 py-4" showsVerticalScrollIndicator={false}>
         {loading ? (
           <View className="flex-1 items-center justify-center py-8">
-            <ActivityIndicator size="large" color="#EB9DED" />
             <Text className="mt-4 text-gray-600">Loading your scan history...</Text>
           </View>
         ) : scans.length === 0 ? (
@@ -157,19 +144,20 @@ const ViewHistory: React.FC<ViewHistoryProps> = ({ onNavigateToHome, onNavigateT
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View className="flex-row items-center justify-around bg-[#FFB0D9] px-5 py-4">
-        <TouchableOpacity className="p-2">
-          <Text className="text-xl text-black">+</Text>
-        </TouchableOpacity>
+      <BottomBar
+        onScanPress={() => {}}
+        onHomePress={onNavigateToHome}
+        onProfilePress={onNavigateToUserProfile}
+        activeTab="home"
+      />
 
-        <TouchableOpacity className="p-2" onPress={onNavigateToHome}>
-          <Text className="text-xl text-black">🏠</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity className="p-2" onPress={onNavigateToUserProfile}>
-          <Text className="text-xl text-black">👤</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Android-specific navigation bar */}
+      <AndroidNavigationBar
+        onScanPress={() => {}}
+        onHomePress={onNavigateToHome}
+        onProfilePress={onNavigateToUserProfile}
+        activeTab="home"
+      />
     </SafeAreaView>
   );
 };

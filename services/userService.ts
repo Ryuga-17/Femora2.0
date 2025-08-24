@@ -51,12 +51,29 @@ export interface ScanSession {
   scanType: 'breast-scan' | 'mammogram' | 'ultrasound';
   scanTime: Date;
   status: 'pending' | 'processing' | 'completed' | 'failed';
-  images: string[]; // Base64 or URLs
+  
+  // ✅ UNIQUE IDENTIFIERS
+  scanId?: string;                // Custom scan ID (scan_{uid}_{timestamp}_{random})
+  
+  // ✅ CLOUD STORAGE PATHS (not base64!)
+  cloudImagePaths?: string[];     // GCS paths to encrypted images
+  imageCount?: number;            // Number of images captured
+  
+  // ✅ ANALYSIS RESULTS
   analysisResults?: ScanAnalysis;
-  processingStatus?: ProcessingStatus;
-  backendUsed?: 'python' | 'local';
-  gcsUrls?: string[];
+  
+  // ✅ BASIC METADATA ONLY
   metadata?: Record<string, any>;
+  
+  // ✅ TIMESTAMPS
+  createdAt: Date;
+  lastUpdatedAt?: Date;
+  
+  // ❌ REMOVED LEGACY FIELDS:
+  // images: string[];              // Base64 images - REMOVED
+  // gcsUrls?: string[];            // Legacy GCS URLs - REMOVED
+  // processingStatus?: ProcessingStatus; // Legacy processing status - REMOVED
+  // backendUsed?: 'python' | 'local'; // Legacy backend info - REMOVED
 }
 
 export interface ScanAnalysis {
@@ -66,13 +83,6 @@ export interface ScanAnalysis {
   recommendation: string;
   analysisId: string;
   timestamp: Date;
-}
-
-export interface ProcessingStatus {
-  status: 'pending' | 'processing' | 'completed' | 'failed';
-  progress: number;
-  result?: ScanAnalysis;
-  error?: string;
 }
 
 export interface ChatSession {
@@ -162,18 +172,59 @@ export class UserService {
   }
 
   /**
+   * Create initial user profile
+   */
+  async createInitialUserProfile(uid: string, email: string): Promise<void> {
+    try {
+      const userRef = doc(db, 'users', uid);
+      await setDoc(userRef, {
+        uid,
+        email,
+        createdAt: serverTimestamp(),
+        lastLoginAt: serverTimestamp(),
+        onboarding: {
+          completed: false,
+        },
+        lastUpdatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      console.error('Error creating initial user profile:', error);
+      throw new Error('Failed to create initial user profile');
+    }
+  }
+
+  /**
    * Save onboarding data
    */
   async saveOnboardingData(uid: string, onboardingData: OnboardingData): Promise<void> {
     try {
       const userRef = doc(db, 'users', uid);
-      await updateDoc(userRef, {
-        onboarding: {
-          ...onboardingData,
-          completedAt: new Date(),
-        },
-        lastUpdatedAt: serverTimestamp(),
-      });
+      
+      // Check if user document exists, if not create it
+      const userDoc = await getDoc(userRef);
+      if (!userDoc.exists()) {
+        // Create initial user profile
+        await setDoc(userRef, {
+          uid,
+          email: '', // Will be filled from auth user
+          createdAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+          onboarding: {
+            ...onboardingData,
+            completedAt: new Date(),
+          },
+          lastUpdatedAt: serverTimestamp(),
+        });
+      } else {
+        // Update existing user profile
+        await updateDoc(userRef, {
+          onboarding: {
+            ...onboardingData,
+            completedAt: new Date(),
+          },
+          lastUpdatedAt: serverTimestamp(),
+        });
+      }
     } catch (error) {
       console.error('Error saving onboarding data:', error);
       throw new Error('Failed to save onboarding data');
@@ -205,14 +256,26 @@ export class UserService {
     try {
       const scansRef = collection(db, 'users', userId, 'scans');
       const newDocRef = doc(scansRef);
+      
+      // ✅ STORE ONLY ESSENTIAL DATA (NO BASE64 IMAGES!)
       await setDoc(newDocRef, {
         userId,
         scanType: scanData.scanType || 'breast-scan',
         scanTime: serverTimestamp(),
         status: 'pending',
-        images: scanData.images || [],
+        
+        // ✅ NEW FIELDS:
+        scanId: scanData.scanId,
+        cloudImagePaths: scanData.cloudImagePaths || [],
+        imageCount: scanData.imageCount || 0,
+        analysisResults: scanData.analysisResults,
+        
+        // ✅ BASIC METADATA
         metadata: scanData.metadata || {},
+        
+        // ✅ TIMESTAMPS
         createdAt: serverTimestamp(),
+        lastUpdatedAt: serverTimestamp(),
       });
 
       return newDocRef.id;
@@ -255,13 +318,19 @@ export class UserService {
           scanType: data.scanType || 'breast-scan',
           scanTime: data.scanTime?.toDate() || new Date(),
           status: data.status || 'pending',
-          images: data.images || [],
+          
+          // ✅ NEW FIELDS:
+          scanId: data.scanId,
+          cloudImagePaths: data.cloudImagePaths || [],
+          imageCount: data.imageCount || 0,
           analysisResults: data.analysisResults,
-          processingStatus: data.processingStatus,
-          backendUsed: data.backendUsed,
-          gcsUrls: data.gcsUrls,
-          metadata: data.metadata,
+          
+          // ✅ BASIC METADATA
+          metadata: data.metadata || {},
+          
+          // ✅ TIMESTAMPS
           createdAt: data.createdAt?.toDate() || new Date(),
+          lastUpdatedAt: data.lastUpdatedAt?.toDate(),
         } as ScanSession;
       });
     } catch (error) {
@@ -286,13 +355,19 @@ export class UserService {
           scanType: data.scanType || 'breast-scan',
           scanTime: data.scanTime?.toDate() || new Date(),
           status: data.status || 'pending',
-          images: data.images || [],
+          
+          // ✅ NEW FIELDS:
+          scanId: data.scanId,
+          cloudImagePaths: data.cloudImagePaths || [],
+          imageCount: data.imageCount || 0,
           analysisResults: data.analysisResults,
-          processingStatus: data.processingStatus,
-          backendUsed: data.backendUsed,
-          gcsUrls: data.gcsUrls,
-          metadata: data.metadata,
+          
+          // ✅ BASIC METADATA
+          metadata: data.metadata || {},
+          
+          // ✅ TIMESTAMPS
           createdAt: data.createdAt?.toDate() || new Date(),
+          lastUpdatedAt: data.lastUpdatedAt?.toDate(),
         } as ScanSession;
       }
       return null;

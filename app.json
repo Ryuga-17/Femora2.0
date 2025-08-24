@@ -21,7 +21,7 @@
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.example.myexpoapp"
+      "bundleIdentifier": "com.femora.myexpoapp"
     },
     "android": {
       "package": "com.femora.myexpoapp",
@@ -29,14 +29,18 @@
         {
           "action": "VIEW",
           "data": {
-            "scheme": "myexpoapp"
+            "scheme": "femora"
           },
           "category": ["BROWSABLE", "DEFAULT"]
         }
-      ]
-      
+      ],
+      "navigationBarColor": "#f471b5",
+      "statusBarColor": "#f471b5",
+      "statusBarStyle": "light",
+      "softwareKeyboardLayoutMode": "pan",
+      "windowSoftInputMode": "adjustResize"
     },
-    "scheme": "myexpoapp",
+    "scheme": "femora",
     "extra": {
       "expoClientId": "896975254795-70mvmibdu8stdfnsc7uo11eoikrt1rll.apps.googleusercontent.com",
       "iosClientId": "896975254795-70mvmibdu8stdfnsc7uo11eoikrt1rll.apps.googleusercontent.com",

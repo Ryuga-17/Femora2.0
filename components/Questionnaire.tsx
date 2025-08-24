@@ -8,9 +8,11 @@ import {
   Image,
   ScrollView,
   Dimensions,
+  Platform,
 } from 'react-native';
 import Navbar from './Navbar';
 import BottomBar from './BottomBar';
+import AndroidNavigationBar from './AndroidNavigationBar';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isSmallDevice = screenWidth < 375;
@@ -565,19 +567,26 @@ const Questionnaire: React.FC<QuestionnaireProps> = ({
 
   return (
     <SafeAreaView className="flex-1 bg-gradient-to-br from-pink-50 to-white">
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
-      <Navbar title="Self Scan Questionnaire" onBack={onNavigateToHome} />
+      <Navbar 
+        title="Self Scan Questionnaire" 
+        showLogo={true}
+        onBack={onNavigateToHome} 
+      />
 
       <ScrollView
         ref={scrollViewRef}
         className="flex-1"
-        style={{ paddingHorizontal: isSmallDevice ? 16 : isMediumDevice ? 20 : 24 }}
+        style={{ 
+          paddingHorizontal: isSmallDevice ? 16 : isMediumDevice ? 20 : 24,
+          marginTop: 80 // Add margin for absolutely positioned header
+        }}
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: 'center',
           paddingVertical: isSmallDevice ? 16 : 20,
-          paddingBottom: isSmallDevice ? 100 : 120,
+          paddingBottom: Platform.OS === 'android' ? 140 : 120, // Account for bottom bar
         }}
         showsVerticalScrollIndicator={false}>
         <View
@@ -768,6 +777,14 @@ const Questionnaire: React.FC<QuestionnaireProps> = ({
       </ScrollView>
 
       <BottomBar
+        onScanPress={() => {}} // Scan is already active
+        onHomePress={onNavigateToHome}
+        onProfilePress={onNavigateToUserProfile}
+        activeTab="scan"
+      />
+
+      {/* Android-specific navigation bar */}
+      <AndroidNavigationBar
         onScanPress={() => {}} // Scan is already active
         onHomePress={onNavigateToHome}
         onProfilePress={onNavigateToUserProfile}

@@ -39,21 +39,28 @@ security = HTTPBearer()
 # Configuration
 CONFIG = {
     "encryption_key": config.ENCRYPTION_KEY,
-    "gcs_bucket": config.GCS_BUCKET,
-    "camera_index": config.CAMERA_INDEX
+    "camera_index": config.CAMERA_INDEX,
+    "gcs_bucket": config.GCS_BUCKET
 }
 
-# Initialize pipeline
-try:
-    pipeline = SecureImagePipeline(
-        key_b64=CONFIG["encryption_key"],
-        gcs_bucket=CONFIG["gcs_bucket"],
-        camera_index=CONFIG["camera_index"]
-    )
-    logger.info("SecureImagePipeline initialized successfully")
-except Exception as e:
-    logger.error(f"Failed to initialize SecureImagePipeline: {e}")
-    pipeline = None
+# Global variables
+pipeline = None
+processing_status = {}
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize the image processing pipeline on startup"""
+    global pipeline
+    try:
+        # Initialize the secure image pipeline
+        pipeline = SecureImagePipeline(
+            encryption_key=CONFIG.ENCRYPTION_KEY,
+            gcs_bucket=CONFIG.GCS_BUCKET
+        )
+        logger.info("Secure image pipeline initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize pipeline: {e}")
+        pipeline = None
 
 # Pydantic models
 class ImageUploadRequest(BaseModel):
@@ -71,11 +78,10 @@ class ProcessingStatus(BaseModel):
     progress: int
     result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
-    gcs_url: Optional[str] = None
     local_filename: Optional[str] = None
 
 # In-memory storage for processing status (use Redis/DB in production)
-processing_status = {}
+# processing_status = {} # This line is now handled by the global variable
 
 # Authentication dependency
 async def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -181,19 +187,16 @@ async def process_image_directly(
         # Process image synchronously
         result = await process_image_sync(image_data, request.metadata)
         
-        # Extract GCS info from the result if available
-        gcs_url = None
+        # Extract local file info from the result if available
         local_filename = None
         
         if isinstance(result, dict):
-            gcs_url = result.get('gcs_url')
             local_filename = result.get('local_filename')
         
         return ProcessingStatus(
             status="completed",
             progress=100,
             result=result,
-            gcs_url=gcs_url,
             local_filename=local_filename
         )
 
@@ -239,25 +242,31 @@ async def process_image_async(processing_id: str, image_data: bytes, metadata: D
 
         # Process the actual image data from the frontend
         try:
-            # Convert base64 to image array
+            # Convert base64 to image array directly
             import numpy as np
-            from PIL import Image
-            import io
+            import base64
             
-            # Convert bytes to PIL Image
-            pil_image = Image.open(io.BytesIO(image_data))
+            # Decode base64 to bytes
+            image_bytes = base64.b64decode(image_data)
             
-            # Convert to NumPy array
-            image_array = np.array(pil_image)
+            # Convert bytes to NumPy array (assuming RGB format)
+            # Note: This assumes the frontend sends base64 encoded raw image data
+            # You may need to adjust this based on your frontend implementation
+            image_array = np.frombuffer(image_bytes, dtype=np.uint8)
             
-            # Process and upload to GCP
-            local_filename, gcs_url = pipeline.process_and_upload(image_array, f"breast_scan_{processing_id}.png")
+            # Reshape to 3D array (assuming RGB)
+            # This is a placeholder - adjust dimensions based on your actual image format
+            height = int(np.sqrt(len(image_array) / 3))
+            width = height
+            image_array = image_array.reshape((height, width, 3))
             
-            # Store GCS URL for later use
-            processing_status[processing_id]["gcs_url"] = gcs_url
+            # Process and store as encrypted binary
+            local_filename = pipeline.process_and_store(image_array, f"breast_scan_{processing_id}")
+            
+            # Store local filename for later use
             processing_status[processing_id]["local_filename"] = local_filename
             
-            logger.info(f"Image processed and uploaded to GCS: {gcs_url}")
+            logger.info(f"Image processed and stored as encrypted binary: {local_filename}")
             
         except Exception as e:
             logger.error(f"Image processing failed: {e}")
@@ -272,9 +281,8 @@ async def process_image_async(processing_id: str, image_data: bytes, metadata: D
         processing_status[processing_id]["progress"] = 100
         processing_status[processing_id]["result"] = ai_result
         
-        # Add GCS information to the result
+        # Add local file information to the result
         if isinstance(ai_result, dict):
-            ai_result['gcs_url'] = processing_status[processing_id].get('gcs_url')
             ai_result['local_filename'] = processing_status[processing_id].get('local_filename')
         
         logger.info(f"Async processing completed for {processing_id}")
@@ -285,45 +293,73 @@ async def process_image_async(processing_id: str, image_data: bytes, metadata: D
         processing_status[processing_id]["error"] = str(e)
 
 async def process_image_sync(image_data: bytes, metadata: Dict[str, Any]):
-    """Process image synchronously and return results"""
+    """Process image synchronously and return results with unique IDs"""
     try:
         logger.info("Starting synchronous processing")
         
+        # Extract user ID from metadata
+        user_id = metadata.get('userId', 'unknown_user')
+        
+        # Generate unique scan ID for this session
+        scan_id = pipeline.generate_unique_id(user_id, "scan")
+        
         # Process the actual image data from the frontend
         try:
-            # Convert base64 to image array
+            # Convert base64 to image array directly
             import numpy as np
-            from PIL import Image
-            import io
+            import base64
             
-            # Convert bytes to PIL Image
-            pil_image = Image.open(io.BytesIO(image_data))
+            # Decode base64 to bytes
+            image_bytes = base64.b64decode(image_data)
             
-            # Convert to NumPy array
-            image_array = np.array(pil_image)
+            # Convert bytes to NumPy array (assuming RGB format)
+            image_array = np.frombuffer(image_bytes, dtype=np.uint8)
             
-            # Process and upload to GCP
-            local_filename, gcs_url = pipeline.process_and_upload(image_array, f"breast_scan_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.png")
+            # Reshape to 3D array (assuming RGB)
+            height = int(np.sqrt(len(image_array) / 3))
+            width = height
+            image_array = image_array.reshape((height, width, 3))
             
-            logger.info(f"Image processed and uploaded to GCS: {gcs_url}")
+            # Process and store with unique IDs
+            storage_info = pipeline.process_and_store(
+                image_array, 
+                user_id=user_id,
+                scan_id=scan_id
+            )
+            
+            logger.info(f"Image processed and stored: {storage_info}")
             
         except Exception as e:
             logger.error(f"Image processing failed: {e}")
             # Fallback to mock results if processing fails
-            ai_result = generate_mock_ai_results()
+            ai_result = generate_mock_ai_results(scan_id)
         else:
             # Generate AI analysis results based on the processed image
-            ai_result = generate_mock_ai_results()
+            ai_result = generate_mock_ai_results(scan_id)
+        
+        # Store processing status with unique IDs
+        processing_status[scan_id] = {
+            "status": "completed",
+            "progress": 100,
+            "result": ai_result,
+            "storage_info": storage_info,
+            "metadata": metadata,
+            "timestamp": datetime.now().isoformat()
+        }
         
         logger.info("Synchronous processing completed")
-        return ai_result
-
+        return {
+            "scan_id": scan_id,
+            "analysis": ai_result,
+            "storage_info": storage_info
+        }
+        
     except Exception as e:
-        logger.error(f"Synchronous processing failed: {e}")
+        logger.error(f"Failed to process image: {e}")
         raise
 
-def generate_mock_ai_results():
-    """Generate mock AI analysis results"""
+def generate_mock_ai_results(scan_id: str):
+    """Generate mock AI analysis results with unique ID"""
     import random
     
     findings_options = [
@@ -345,13 +381,12 @@ def generate_mock_ai_results():
     ]
     
     return {
+        "analysis_id": f"{scan_id}_analysis",
         "findings": random.choice(findings_options),
         "confidence": random.randint(80, 98),
         "riskLevel": random.choice(risk_levels[:3]),  # Bias towards lower risk
         "recommendation": random.choice(recommendations),
-        "analysisId": f"ai_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}",
         "timestamp": datetime.now().isoformat(),
-        "backend": "python-ai"
     }
 
 if __name__ == "__main__":

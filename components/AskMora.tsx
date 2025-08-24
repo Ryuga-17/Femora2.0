@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Navbar from './Navbar';
 import BottomBar from './BottomBar';
+import AndroidNavigationBar from './AndroidNavigationBar';
 import moraService, { ChatResponse } from '../services/moraService';
 import UserService, { ChatMessage, ChatSession } from '../services/userService';
 import { useAuth } from '../contexts/AuthContext';
@@ -195,13 +196,23 @@ const AskMoraPage: React.FC<AskMoraPageProps> = ({ onNavigateToHome, onNavigateT
 
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
 
-      <Navbar title="Ask Mora" />
+      <Navbar 
+        title="Ask Mora" 
+        showLogo={true}
+        rightAction={{
+          label: 'Home',
+          onPress: onNavigateToHome || (() => {}),
+          style: 'secondary',
+        }}
+      />
 
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ marginTop: 80 }} // Add margin for absolutely positioned header
+      >
         
         {/* Chat Area */}
         {isLoading ? (
@@ -239,7 +250,9 @@ const AskMoraPage: React.FC<AskMoraPageProps> = ({ onNavigateToHome, onNavigateT
         )}
 
         {/* Input Field - Fixed at bottom */}
-        <View className="border-t border-gray-100 bg-white px-5 pb-4 pt-2">
+        <View className="border-t border-gray-100 bg-white px-5 pb-4 pt-2" style={{
+          paddingBottom: Platform.OS === 'android' ? 20 : 16,
+        }}>
           <View className="border-femora-pink flex-row items-center rounded-full border bg-white px-4 py-3">
             {/* Pig Icon */}
             <View className="bg-femora-light-pink mr-3 h-8 w-8 items-center justify-center rounded-full">
@@ -278,6 +291,14 @@ const AskMoraPage: React.FC<AskMoraPageProps> = ({ onNavigateToHome, onNavigateT
       </KeyboardAvoidingView>
 
       <BottomBar
+        onScanPress={() => {}} // Scan is not active here
+        onHomePress={onNavigateToHome}
+        onProfilePress={onNavigateToUserProfile}
+        activeTab="home"
+      />
+
+      {/* Android-specific navigation bar */}
+      <AndroidNavigationBar
         onScanPress={() => {}} // Scan is not active here
         onHomePress={onNavigateToHome}
         onProfilePress={onNavigateToUserProfile}

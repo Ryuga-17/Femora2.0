@@ -48,7 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Redirect URI for OAuth
   const isExpoGo = Constants.appOwnership === "expo";
   const redirectUri = AuthSession.makeRedirectUri({
-    scheme: "myexpoapp", // must match app.json scheme
+    scheme: "femora", // Updated to match app.json scheme
   });
 
   useEffect(() => {
@@ -73,7 +73,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signUp = async (email: string, password: string) => {
-    await createUserWithEmailAndPassword(auth, email, password);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Create initial user profile
+      if (userCredential.user) {
+        const { UserService } = await import('../services/userService');
+        const userService = UserService.getInstance();
+        await userService.createInitialUserProfile(userCredential.user.uid, email);
+      }
+    } catch (error) {
+      console.error('Error in signUp:', error);
+      throw error;
+    }
   };
 
   const logout = async () => {
@@ -176,7 +188,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (tokenResult.idToken) {
           console.log('🔐 [AuthContext] ID token received, signing in with Firebase...');
           const credential = GoogleAuthProvider.credential(tokenResult.idToken);
-          await signInWithCredential(auth, credential);
+          const userCredential = await signInWithCredential(auth, credential);
+          
+          // Create initial user profile if this is a new user
+          if (userCredential.user) {
+            try {
+              const { UserService } = await import('../services/userService');
+              const userService = UserService.getInstance();
+              await userService.createInitialUserProfile(userCredential.user.uid, userCredential.user.email || '');
+            } catch (error) {
+              console.log('User profile might already exist or error creating profile:', error);
+            }
+          }
+          
           console.log('🔐 [AuthContext] Firebase sign-in completed successfully');
         } else {
           throw new Error("Failed to get ID token from Google");

@@ -1,13 +1,13 @@
-# Integration Guide: React Native → Python → GCP
+# Integration Guide: React Native → Python → Encrypted Binary Storage
 
-This guide explains how the complete image capture and upload flow works from your React Native app to Google Cloud Storage.
+This guide explains how the complete image capture and storage flow works from your React Native app to encrypted binary storage.
 
 ## 🔄 Complete Flow Overview
 
 ```
-React Native App → Python Backend → GCP Storage
-     ↓                    ↓            ↓
-  Camera Capture → Image Processing → Secure Upload
+React Native App → Python Backend → Encrypted Binary Storage
+     ↓                    ↓                    ↓
+  Camera Capture → Image Processing → Raw Encrypted Data
 ```
 
 ## 📱 Frontend (React Native)
@@ -27,21 +27,21 @@ React Native App → Python Backend → GCP Storage
 
 ### 3. **main.py** - API Endpoints
 - **FastAPI Server**: Handles incoming image requests
-- **Image Processing**: Converts base64 → bytes → PIL Image → NumPy array
+- **Image Processing**: Converts base64 → bytes → NumPy array
 - **Pipeline Integration**: Calls `SecureImagePipeline` for processing
 
 ### 4. **secure_image_pipeline.py** - Core Processing
-- **ImageEncryptor**: Encodes images to PNG and encrypts with AES-256
-- **GCPImageUploader**: Uploads original PNG to Google Cloud Storage
-- **Local Storage**: Saves encrypted version locally
+- **ImageEncryptor**: Encrypts raw image arrays directly (no PNG/JPEG conversion)
+- **Local Storage**: Saves encrypted binary data locally
+- **No Format Conversion**: Images stored as raw encrypted bytes only
 
-## ☁️ Cloud Storage (GCP)
+## 💾 Local Storage
 
-### 5. **Google Cloud Storage**
-- **Bucket**: Stores original PNG images
-- **Encryption**: Server-side encryption (automatic)
-- **Organization**: Images stored in `images/` folder with timestamps
-- **Access**: Public URLs returned (configurable for production)
+### 5. **Local Encrypted Storage**
+- **Format**: AES-256 encrypted binary data (`.enc` files)
+- **Location**: Backend server local storage
+- **Content**: Raw encrypted image bytes (no PNG/JPEG headers)
+- **Cleanup**: Automatic after processing
 
 ## 🚀 How to Test the Integration
 
@@ -49,18 +49,15 @@ React Native App → Python Backend → GCP Storage
 ```bash
 cd backend
 
-# Set your GCS bucket name
-export GCS_BUCKET="your-bucket-name-here"
-
 # Generate and set encryption key
 python test_pipeline.py
 export ENCRYPTION_KEY="generated-key-here"
 ```
 
-### Step 2: Test GCP Upload
+### Step 2: Test Local Processing
 ```bash
 # Test the complete pipeline
-python test_gcp_upload.py
+python test_pipeline.py --complete
 ```
 
 ### Step 3: Start the Backend
@@ -74,24 +71,23 @@ python main.py
 2. Navigate to Breast Scan
 3. Start a scan
 4. Check backend logs for processing
-5. Verify images appear in GCS bucket
+5. Verify encrypted binary files are created locally
 
 ## 📊 Data Flow Details
 
 ### Image Processing Steps
 1. **Capture**: Camera → Base64 string
 2. **Transmission**: Base64 → HTTP POST → Python backend
-3. **Conversion**: Base64 → Bytes → PIL Image → NumPy array
-4. **Encoding**: NumPy array → PNG bytes
-5. **Encryption**: PNG bytes → AES-256 encrypted bytes
-6. **Storage**: 
-   - Encrypted → Local file (`.enc` extension)
-   - Original PNG → GCS bucket
-7. **Response**: GCS URL + processing status → Frontend
+3. **Conversion**: Base64 → Bytes → NumPy array
+4. **Encryption**: NumPy array → AES-256 encrypted binary bytes
+5. **Storage**: 
+   - Encrypted binary → Local `.enc` file
+   - Base64 → Firebase Firestore (for app access)
+6. **Response**: Processing status + local filename → Frontend
 
 ### File Naming Convention
-- **Local**: `breast_scan_YYYYMMDD_HHMMSS_ffffff.png.enc`
-- **GCS**: `images/YYYY-MM-DDTHH:MM:SS.ffffff_breast_scan_YYYYMMDD_HHMMSS_ffffff.png`
+- **Local**: `breast_scan_YYYYMMDD_HHMMSS_ffffff.enc` (encrypted binary)
+- **Firebase**: Base64 strings in scan sessions
 
 ## 🔐 Security Features
 
@@ -100,14 +96,15 @@ python main.py
 - Secure API calls with authentication
 
 ### Backend (Python)
-- AES-256 encryption for local storage
-- Secure image processing pipeline
-- Audit logging for compliance
+- **AES-256-GCM encryption** for all image data
+- **No PNG/JPEG storage** - only encrypted binary
+- **Direct array encryption** without format conversion
+- **Local secure storage** with automatic cleanup
 
-### Cloud Storage (GCP)
-- Server-side encryption at rest
-- Service account with minimal permissions
-- Access control and monitoring
+### Data Integrity
+- **Raw binary encryption** preserves exact image data
+- **No format conversion** eliminates potential data loss
+- **Direct NumPy array processing** maintains precision
 
 ## 🐛 Troubleshooting
 

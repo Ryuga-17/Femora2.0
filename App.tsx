@@ -1,6 +1,6 @@
 import './global.css';
 import React, { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StatusBar } from 'react-native';
 import * as NavigationBar from 'expo-navigation-bar';
 import HomePage from './components/HomePage';
 import AskMora from './components/AskMora';
@@ -20,12 +20,60 @@ function AppContent() {
   >('home');
   const [scanId, setScanId] = useState<string>('');
   const [showLoading, setShowLoading] = useState(true);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const { user, loading } = useAuth();
+
+  // Check if user needs onboarding
+  useEffect(() => {
+    const checkOnboardingStatus = async () => {
+      if (user && !loading) {
+        try {
+          // Check if user has completed onboarding by looking for profile data
+          const { doc, getDoc } = await import('firebase/firestore');
+          const { db } = await import('./config/firebase');
+          
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            // If user has no profile data or onboarding is not complete, show onboarding
+            if (!userData?.profile?.name || !userData?.onboarding?.completed) {
+              setNeedsOnboarding(true);
+              setCurrentScreen('onboarding');
+            } else {
+              setNeedsOnboarding(false);
+              setCurrentScreen('home');
+            }
+          } else {
+            // New user, needs onboarding
+            setNeedsOnboarding(true);
+            setCurrentScreen('onboarding');
+          }
+        } catch (error) {
+          console.error('Error checking onboarding status:', error);
+          // If there's an error, assume user needs onboarding
+          setNeedsOnboarding(true);
+          setCurrentScreen('onboarding');
+        }
+      }
+    };
+
+    checkOnboardingStatus();
+  }, [user, loading]);
 
   useEffect(() => {
     if (Platform.OS === 'android') {
+      // Set Android navigation bar color to match app theme
       NavigationBar.setBackgroundColorAsync('#f471b5').catch(() => {});
       NavigationBar.setButtonStyleAsync('light').catch(() => {});
+      
+      // Enable edge-to-edge display for modern Android devices
+      NavigationBar.setPositionAsync('absolute').catch(() => {});
+      NavigationBar.setVisibilityAsync('visible').catch(() => {});
+      
+      // Set status bar style for Android
+      StatusBar.setBarStyle('light-content');
+      StatusBar.setBackgroundColor('#f471b5');
+      StatusBar.setTranslucent(true);
     }
   }, []);
 
@@ -69,9 +117,7 @@ function AppContent() {
     setScanId('');
   };
 
-  const handleShowOnboarding = () => {
-    setCurrentScreen('onboarding');
-  };
+
 
   const handleNavigateToUserProfile = () => {
     setCurrentScreen('userProfile');
@@ -89,45 +135,61 @@ function AppContent() {
 
   // Show login screen if user is not authenticated
   if (!user) {
-    return <Login onShowProfileForm={handleShowOnboarding} />;
+    return <Login />;
   }
 
   // Show main app if user is authenticated
   return (
     <>
-      {currentScreen === 'home' && (
-        <HomePage
-          onNavigateToAskMora={handleNavigateToAskMora}
-          onNavigateToHistory={handleNavigateToHistory}
-          onStartScan={handleStartScan}
-          onStartBreastScan={handleStartBreastScan}
-          onLogout={handleLogout}
-          onNavigateToUserProfile={handleNavigateToUserProfile}
+      {currentScreen === 'onboarding' && (
+        <Onboarding 
+          onComplete={() => {
+            setNeedsOnboarding(false);
+            setCurrentScreen('home');
+          }} 
+          onBackToHome={() => {
+            setNeedsOnboarding(false);
+            setCurrentScreen('home');
+          }} 
         />
       )}
-      {currentScreen === 'askMora' && (
-        <AskMora onNavigateToHome={handleNavigateToHome} onNavigateToUserProfile={handleNavigateToUserProfile} />
-      )}
-      {currentScreen === 'questionnaire' && (
-        <Questionnaire onNavigateToHome={handleNavigateToHome} onNavigateToUserProfile={handleNavigateToUserProfile} />
-      )}
-      {currentScreen === 'viewHistory' && (
-        <ViewHistory onNavigateToHome={handleNavigateToHome} onNavigateToUserProfile={handleNavigateToUserProfile} />
-      )}
-      {currentScreen === 'userProfile' && <UserProfile onNavigateToHome={handleNavigateToHome} />}
-      {currentScreen === 'onboarding' && <Onboarding onComplete={handleNavigateToHome} onBackToHome={handleNavigateToHome} />}
-      {currentScreen === 'breastScan' && (
-        <BreastScan 
-          onNavigateToHome={handleNavigateToHome} 
-          onNavigateToReport={handleNavigateToReport} 
-        />
-      )}
-      {currentScreen === 'scanReport' && (
-        <ScanReport 
-          scanId={scanId} 
-          onNavigateToHome={handleNavigateToHome} 
-          onNavigateToUserProfile={handleNavigateToUserProfile}
-        />
+      
+      {!needsOnboarding && (
+        <>
+          {currentScreen === 'home' && (
+            <HomePage
+              onNavigateToAskMora={handleNavigateToAskMora}
+              onNavigateToHistory={handleNavigateToHistory}
+              onStartScan={handleStartScan}
+              onStartBreastScan={handleStartBreastScan}
+              onLogout={handleLogout}
+              onNavigateToUserProfile={handleNavigateToUserProfile}
+            />
+          )}
+          {currentScreen === 'askMora' && (
+            <AskMora onNavigateToHome={handleNavigateToHome} onNavigateToUserProfile={handleNavigateToUserProfile} />
+          )}
+          {currentScreen === 'questionnaire' && (
+            <Questionnaire onNavigateToHome={handleNavigateToHome} onNavigateToUserProfile={handleNavigateToUserProfile} />
+          )}
+          {currentScreen === 'viewHistory' && (
+            <ViewHistory onNavigateToHome={handleNavigateToHome} onNavigateToUserProfile={handleNavigateToUserProfile} />
+          )}
+          {currentScreen === 'userProfile' && <UserProfile onNavigateToHome={handleNavigateToHome} />}
+          {currentScreen === 'breastScan' && (
+            <BreastScan 
+              onNavigateToHome={handleNavigateToHome} 
+              onNavigateToReport={handleNavigateToReport} 
+            />
+          )}
+          {currentScreen === 'scanReport' && (
+            <ScanReport 
+              scanId={scanId} 
+              onNavigateToHome={handleNavigateToHome} 
+              onNavigateToUserProfile={handleNavigateToUserProfile}
+            />
+          )}
+        </>
       )}
     </>
   );

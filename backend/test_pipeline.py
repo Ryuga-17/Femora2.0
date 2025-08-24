@@ -7,8 +7,6 @@ Run this to verify your pipeline is working correctly
 import base64
 import secrets
 import numpy as np
-from PIL import Image
-import io
 import os
 
 def test_encryption_key():
@@ -38,19 +36,19 @@ def test_numpy_array():
     return test_array
 
 def test_image_conversion():
-    """Test image to NumPy array conversion"""
-    print("\n🖼️ Testing image conversion...")
+    """Test image array to binary conversion"""
+    print("\n🖼️ Testing image array to binary conversion...")
     
-    # Create a simple test image
-    test_image = Image.new('RGB', (100, 100), color='red')
+    # Create a simple test image array
+    test_array = np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)
     
-    # Convert to NumPy array
-    image_array = np.array(test_image)
+    # Convert to binary bytes
+    binary_data = test_array.tobytes()
     
-    print(f"✅ Converted image to array with shape: {image_array.shape}")
-    print(f"✅ Image colors: {image_array[0, 0]} (should be [255, 0, 0] for red)")
+    print(f"✅ Converted array to binary: {len(binary_data)} bytes")
+    print(f"✅ Binary data integrity: {len(binary_data) == test_array.nbytes}")
     
-    return image_array
+    return test_array, binary_data
 
 def test_base64_encoding():
     """Test base64 encoding/decoding"""
@@ -69,35 +67,110 @@ def test_base64_encoding():
     
     return encoded
 
-def test_gcp_upload():
-    """Test GCP upload functionality (if credentials are available)"""
-    print("\n☁️ Testing GCP upload functionality...")
+def create_test_image():
+    """Create a test image array for testing"""
+    # Create a simple test image array (100x100 pixels, random colors)
+    image_array = np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)
     
-    # Check if GCP credentials are available
-    gcs_bucket = os.getenv("GCS_BUCKET")
-    if not gcs_bucket:
-        print("⚠️  GCS_BUCKET environment variable not set - skipping GCP test")
-        return None
+    # Convert to base64 (simulating what frontend would send)
+    binary_data = image_array.tobytes()
+    base64_string = base64.b64encode(binary_data).decode('utf-8')
+    
+    return base64_string, image_array
+
+def test_local_processing():
+    """Test local image processing (no PNG/JPEG, only encrypted binary)"""
+    print("\n🖼️ Testing local image processing...")
     
     try:
-        from secure_image_pipeline import GCPImageUploader
+        from secure_image_pipeline import ImageEncryptor
         
-        # Create a test image
-        test_image = Image.new('RGB', (100, 100), color='blue')
-        img_buffer = io.BytesIO()
-        test_image.save(img_buffer, format='PNG')
-        test_bytes = img_buffer.getvalue()
+        # Create a test image array
+        test_array = np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)
         
-        # Test upload
-        uploader = GCPImageUploader(gcs_bucket)
-        gcs_url = uploader.upload_image(test_bytes, "test_image.png")
+        # Test encryption
+        encryption_key = os.getenv("ENCRYPTION_KEY")
+        if not encryption_key:
+            print("⚠️  ENCRYPTION_KEY environment variable not set - skipping encryption test")
+            return None
         
-        print(f"✅ GCP upload successful: {gcs_url}")
-        return gcs_url
+        encryptor = ImageEncryptor(encryption_key)
+        encrypted_bytes = encryptor.encrypt_image_array(test_array)
+        
+        print(f"✅ Image array encryption successful: {len(encrypted_bytes)} bytes")
+        
+        # Test decryption
+        decrypted_bytes = encryptor.decrypt_image(encrypted_bytes)
+        print(f"✅ Image decryption successful: {len(decrypted_bytes)} bytes")
+        
+        # Verify data integrity
+        original_bytes = test_array.tobytes()
+        print(f"✅ Data integrity: {decrypted_bytes == original_bytes}")
+        
+        return "local_processing_successful"
         
     except Exception as e:
-        print(f"⚠️  GCP upload test failed (this is normal if credentials aren't set): {e}")
+        print(f"⚠️  Local processing test failed: {e}")
         return None
+
+def test_complete_pipeline():
+    """Test the complete local pipeline with a test image (encrypted binary only)"""
+    print("\n🧪 Testing Complete Local Pipeline Integration")
+    print("=" * 50)
+    
+    # Check environment variables
+    encryption_key = os.getenv("ENCRYPTION_KEY")
+    
+    if not encryption_key:
+        print("❌ ENCRYPTION_KEY environment variable not set")
+        print("Please set: export ENCRYPTION_KEY='your-base64-key'")
+        return False
+    
+    print(f"✅ Encryption Key: {encryption_key[:20]}...")
+    
+    try:
+        # Import the pipeline
+        from secure_image_pipeline import SecureImagePipeline
+        
+        # Create test image array
+        print("\n🖼️ Creating test image array...")
+        base64_image, image_array = create_test_image()
+        print(f"✅ Test image array created: {image_array.shape}")
+        
+        # Initialize pipeline
+        print("\n🔧 Initializing pipeline...")
+        pipeline = SecureImagePipeline(encryption_key)
+        print("✅ Pipeline initialized")
+        
+        # Test image processing and local storage
+        print("\n💾 Testing image processing and local storage...")
+        local_filename = pipeline.process_and_store(
+            image_array, 
+            "test_breast_scan"
+        )
+        
+        print(f"✅ Local encrypted binary file: {local_filename}")
+        
+        # Verify local file exists
+        if os.path.exists(local_filename):
+            file_size = os.path.getsize(local_filename)
+            print(f"✅ Local file verified: {file_size} bytes")
+        else:
+            print("❌ Local file not found")
+            return False
+        
+        # Clean up test file
+        os.remove(local_filename)
+        print("🧹 Test file cleaned up")
+        
+        print("\n🎉 Local Pipeline Test Completed Successfully!")
+        return True
+        
+    except Exception as e:
+        print(f"\n❌ Test failed: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
 
 def main():
     """Run all tests"""
@@ -112,26 +185,41 @@ def main():
         test_array = test_numpy_array()
         
         # Test image conversion
-        image_array = test_image_conversion()
+        image_array, binary_data = test_image_conversion()
         
         # Test base64 encoding
         base64_data = test_base64_encoding()
         
-        # Test GCP upload (if available)
-        gcs_url = test_gcp_upload()
+        # Test local processing (no PNG/JPEG, only encrypted binary)
+        local_result = test_local_processing()
         
         print("\n" + "=" * 50)
         print("🎉 All tests passed! Your pipeline components are working.")
         print("\n📋 Next steps:")
         print("1. Copy the encryption key above to your .env file")
-        print("2. Set GCS_BUCKET environment variable to your bucket name")
-        print("3. Ensure your secure_image_pipeline.py is in the same directory")
-        print("4. Run: python main.py")
+        print("2. Ensure your secure_image_pipeline.py is in the same directory")
+        print("3. Run: python main.py")
+        
+        # Offer to run complete pipeline test if credentials are available
+        if os.getenv("ENCRYPTION_KEY"):
+            print("\n🚀 Would you like to run the complete pipeline test?")
+            print("Run: python test_pipeline.py --complete")
         
     except Exception as e:
         print(f"\n❌ Test failed: {e}")
         print("Please check your Python environment and dependencies.")
 
 if __name__ == "__main__":
-    main()
+    import sys
+    
+    # Check if user wants to run complete pipeline test
+    if len(sys.argv) > 1 and sys.argv[1] == "--complete":
+        success = test_complete_pipeline()
+        if success:
+            print("\n✅ You're ready to use the encrypted binary storage!")
+            print("Next: Start your backend with 'python main.py'")
+        else:
+            print("\n❌ Please fix the issues above before proceeding")
+    else:
+        main()
 

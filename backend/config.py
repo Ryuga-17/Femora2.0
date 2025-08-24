@@ -4,50 +4,37 @@ Configuration file for Breast Scan AI Backend
 """
 
 import os
-from typing import Optional
+from dotenv import load_dotenv
 
-class Config:
-    """Configuration class for the application"""
-    
-    # GCP Configuration
-    GCS_BUCKET: str = os.getenv("GCS_BUCKET", "your-gcs-bucket-name-here")
-    
-    # Encryption Key (generate using test_pipeline.py)
-    ENCRYPTION_KEY: str = os.getenv("ENCRYPTION_KEY", "your-base64-encryption-key-here")
-    
-    # Camera Configuration
-    CAMERA_INDEX: int = int(os.getenv("CAMERA_INDEX", "0"))
-    
-    # GCP Authentication
-    # Set GOOGLE_APPLICATION_CREDENTIALS to your service account key file path
-    GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
-    
-    @classmethod
-    def validate(cls) -> bool:
-        """Validate that required configuration is set"""
-        required_vars = ["GCS_BUCKET", "ENCRYPTION_KEY"]
-        missing_vars = []
-        
-        for var in required_vars:
-            if getattr(cls, var) == f"your-{var.lower()}-here":
-                missing_vars.append(var)
-        
-        if missing_vars:
-            print(f"❌ Missing required configuration: {', '.join(missing_vars)}")
-            print("Please set these environment variables or update config.py")
-            return False
-        
-        return True
-    
-    @classmethod
-    def print_config(cls):
-        """Print current configuration (without sensitive data)"""
-        print("🔧 Current Configuration:")
-        print(f"   GCS Bucket: {cls.GCS_BUCKET}")
-        print(f"   Camera Index: {cls.CAMERA_INDEX}")
-        print(f"   Encryption Key: {'✅ Set' if cls.ENCRYPTION_KEY != 'your-base64-encryption-key-here' else '❌ Not Set'}")
-        print(f"   GCP Credentials: {'✅ Set' if cls.GOOGLE_APPLICATION_CREDENTIALS else '⚠️  Using ADC'}")
-        print()
+# Load environment variables
+load_dotenv()
 
-# Global config instance
-config = Config()
+# Backend configuration
+ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY")
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+MORA_BACKEND_URL = os.getenv("MORA_BACKEND_URL")
+
+# GCS Configuration for cloud storage
+GCS_BUCKET = os.getenv("GCS_BUCKET")
+GOOGLE_APPLICATION_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+
+# Camera configuration
+CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "0"))
+
+# Validate required configuration
+if not ENCRYPTION_KEY:
+    raise ValueError("ENCRYPTION_KEY environment variable is required")
+
+if not JWT_SECRET_KEY:
+    raise ValueError("JWT_SECRET_KEY environment variable is required")
+
+# Print configuration (without sensitive data)
+print("🔧 Backend Configuration:")
+print(f"   Encryption Key: {'✅ Set' if ENCRYPTION_KEY else '❌ Missing'}")
+print(f"   JWT Secret: {'✅ Set' if JWT_SECRET_KEY else '❌ Missing'}")
+print(f"   Google API Key: {'✅ Set' if GOOGLE_API_KEY else '❌ Missing'}")
+print(f"   Mora Backend: {'✅ Set' if MORA_BACKEND_URL else '❌ Missing'}")
+print(f"   GCS Bucket: {'✅ Set' if GCS_BUCKET else '❌ Missing'}")
+print(f"   GCS Credentials: {'✅ Set' if GOOGLE_APPLICATION_CREDENTIALS else '❌ Missing'}")
+print(f"   Camera Index: {CAMERA_INDEX}")

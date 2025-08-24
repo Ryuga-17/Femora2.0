@@ -6,7 +6,7 @@ This Python backend integrates with your React Native app to provide secure imag
 
 - 🔐 **Secure Image Processing**: AES-GCM encryption for all images
 - 🚀 **FastAPI Backend**: High-performance async API
-- ☁️ **Google Cloud Storage**: Secure cloud storage integration
+- 💾 **Encrypted Binary Storage**: Raw encrypted binary data (no PNG/JPEG formats)
 - 🤖 **AI Analysis**: Breast scan analysis with confidence scoring
 - 🔒 **Authentication**: JWT-based security
 - 📱 **CORS Support**: Compatible with React Native apps
@@ -30,25 +30,10 @@ cp .env.example .env
 
 # Edit with your values
 ENCRYPTION_KEY=your-base64-encryption-key-here
-GCS_BUCKET=your-gcs-bucket-name
-GOOGLE_APPLICATION_CREDENTIALS=path/to/your/service-account-key.json
 JWT_SECRET_KEY=your-jwt-secret-key-here
 ```
 
-### 3. Google Cloud Setup
-
-1. **Create a GCS Bucket**:
-   ```bash
-   gsutil mb gs://your-bucket-name
-   ```
-
-2. **Service Account Setup**:
-   - Go to Google Cloud Console → IAM & Admin → Service Accounts
-   - Create a new service account with "Storage Admin" role
-   - Download the JSON key file
-   - Set the path in your `.env` file
-
-### 4. Generate Encryption Key
+### 3. Generate Encryption Key
 
 ```python
 import base64
@@ -60,7 +45,7 @@ key_b64 = base64.b64encode(key).decode('utf-8')
 print(f"Your encryption key: {key_b64}")
 ```
 
-### 5. Run the Backend
+### 4. Run the Backend
 
 ```bash
 # Development
@@ -119,9 +104,7 @@ Once running, visit `http://localhost:8000/docs` for interactive API documentati
 ### Common Issues
 
 1. **Import Errors**: Make sure `secure_image_pipeline.py` is in the same directory
-2. **GCS Permissions**: Verify your service account has proper storage permissions
-3. **CORS Issues**: Check that your React Native app's origin is in `ALLOWED_ORIGINS`
-4. **Encryption Key**: Ensure your key is exactly 32 bytes when base64 decoded
+2. **Encryption Key**: Ensure your key is exactly 32 bytes when base64 decoded
 
 ### Logs
 Check the console output for detailed logging of all operations.
